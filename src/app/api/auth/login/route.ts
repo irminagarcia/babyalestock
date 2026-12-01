@@ -4,6 +4,8 @@ import {
   sessionCookieOptions,
   SESSION_COOKIE,
 } from "@/lib/auth";
+import { ensureHostedSchema } from "@/db/ensure-hosted-schema";
+import { usingPostgres } from "@/db/client";
 
 function absoluteUrl(request: Request, path: string) {
   const host =
@@ -38,6 +40,12 @@ export async function POST(request: Request) {
   const contentType = request.headers.get("content-type") || "";
 
   try {
+    // Login sits outside (app) layout — ensure Neon DDL + default users
+    // (admin/tienda if missing) before credential check. Idempotent.
+    if (usingPostgres()) {
+      await ensureHostedSchema();
+    }
+
     if (contentType.includes("application/json")) {
       const body = await request.json().catch(() => null);
       const result = await createSession(

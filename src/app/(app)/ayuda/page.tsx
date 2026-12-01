@@ -98,6 +98,19 @@ export default function HelpPage() {
       </section>
 
       <section className="space-y-2 rounded-xl border bg-card p-6">
+        <h2 className="font-display text-xl">Contraseña de tienda</h2>
+        <p className="text-sm text-muted-foreground">
+          La segunda persona entra con el usuario <code>tienda</code> (clave
+          inicial <code>tienda123</code> si no se ha cambiado). Si no funciona:
+          administración inicia sesión → menú <strong>Cuenta</strong> →
+          sección <strong>Administración</strong> → restablecer la contraseña
+          de <code>tienda</code>. En la nube, si el usuario no existía, el
+          propio login lo vuelve a crear automáticamente sin borrar
+          administración.
+        </p>
+      </section>
+
+      <section className="space-y-2 rounded-xl border bg-card p-6">
         <h2 className="font-display text-xl">Cestas regalo (recetas)</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
           <li>

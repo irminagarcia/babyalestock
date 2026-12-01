@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { getDb, usingPostgres } from "@/db/client";
 import { one } from "@/db/query";
 import { ensureHostedSchema } from "@/db/ensure-hosted-schema";
@@ -24,10 +25,18 @@ export async function GET() {
   let dbReachable: boolean | null = null;
   let dbError: string | undefined;
   let supplierFiscalReady: boolean | null = null;
+  let hasAdminUser: boolean | null = null;
+  let hasTiendaUser: boolean | null = null;
+  let tiendaActive: boolean | null = null;
+  let defaultUsersEnsure: {
+    admin: string;
+    tienda: string;
+  } | null = null;
 
   if (hasDatabaseUrl) {
     try {
-      await ensureHostedSchema();
+      const ensured = await ensureHostedSchema();
+      defaultUsersEnsure = ensured.defaultUsers;
       const db = getDb();
       // Dialect-agnostic probe (LibSQL + Neon Drizzle handles).
       await one(db.select({ id: users.id }).from(users).limit(1));
@@ -35,6 +44,23 @@ export async function GET() {
       await one(
         db.select({ taxId: suppliers.taxId }).from(suppliers).limit(1),
       );
+      const adminRow = await one(
+        db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.username, "admin"))
+          .limit(1),
+      );
+      const tiendaRow = await one(
+        db
+          .select({ id: users.id, isActive: users.isActive })
+          .from(users)
+          .where(eq(users.username, "tienda"))
+          .limit(1),
+      );
+      hasAdminUser = Boolean(adminRow);
+      hasTiendaUser = Boolean(tiendaRow);
+      tiendaActive = tiendaRow ? Boolean(tiendaRow.isActive) : false;
       supplierFiscalReady = true;
       dbReachable = true;
     } catch (err) {
@@ -71,11 +97,15 @@ export async function GET() {
       hasDatabaseUrl,
       dbReachable,
       supplierFiscalReady,
+      hasAdminUser,
+      hasTiendaUser,
+      tiendaActive,
+      defaultUsersEnsure,
       gitSha,
       // Bump when shipping Workers fixes — confirms tip is live vs stale deploy.
-      codeStamp: "ba34-freer-delete-v1",
+      codeStamp: "ba35-tienda-login-v1",
       ...(dbError ? { dbError } : {}),
-      tip: "After merge: Cloudflare → babyalestock → Deployments → Retry tip of main. Expect codeStamp ba34-freer-delete-v1 + hasDatabaseUrl/dbReachable true. Then: delete product with stock>0 (Spanish confirm discards stock); empty category delete; Corregir existencias still works.",
+      tip: "After merge: Cloudflare → babyalestock → Deployments → Retry tip of main. Expect codeStamp ba35-tienda-login-v1 + hasDatabaseUrl/dbReachable true + hasTiendaUser/tiendaActive true. Then: login tienda/tienda123 (or admin Cuenta → restablecer si la clave cambió); admin with current password.",
     },
     { status: ok ? 200 : 503 },
   );

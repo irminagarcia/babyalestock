@@ -1,6 +1,10 @@
 /**
  * Idempotent seed of admin/tienda on hosted Postgres after migrate.
  * Skips when DATABASE_URL unset. Never logs password values from env.
+ *
+ * - Missing user → create with default (or BABYALESTOCK_*_PASSWORD)
+ * - Inactive canonical user → reactivate + restore default password
+ * - Active user → leave password alone; only fill empty role
  */
 import bcrypt from "bcryptjs";
 import pg from "pg";
@@ -31,24 +35,52 @@ await client.connect();
 try {
   for (const u of defaults) {
     const existing = await client.query(
-      "select id from users where username = $1",
+      "select id, is_active from users where username = $1",
       [u.username],
     );
-    if (existing.rows.length > 0) {
+
+    if (existing.rows.length === 0) {
+      const passwordHash = await bcrypt.hash(u.password, 10);
       await client.query(
-        `update users set role = $2 where username = $1 and (role is null or role = '')`,
-        [u.username, u.role],
+        `insert into users (username, display_name, password_hash, role, is_active)
+         values ($1, $2, $3, $4, true)`,
+        [u.username, u.displayName, passwordHash, u.role],
       );
-      console.log(`seed-hosted: usuario ya existe: ${u.username}`);
+      console.log(`seed-hosted: usuario creado: ${u.username}`);
       continue;
     }
-    const passwordHash = await bcrypt.hash(u.password, 10);
+
+    const row = existing.rows[0];
+    if (row.is_active === false) {
+      const passwordHash = await bcrypt.hash(u.password, 10);
+      await client.query(
+        `update users
+           set is_active = true,
+               password_hash = $2,
+               role = $3,
+               display_name = case
+                 when display_name is null or btrim(display_name) = '' then $4
+                 else display_name
+               end
+         where username = $1`,
+        [u.username, passwordHash, u.role, u.displayName],
+      );
+      console.log(`seed-hosted: usuario reactivado: ${u.username}`);
+      continue;
+    }
+
     await client.query(
-      `insert into users (username, display_name, password_hash, role, is_active)
-       values ($1, $2, $3, $4, true)`,
-      [u.username, u.displayName, passwordHash, u.role],
+      `update users set role = $2
+       where username = $1 and (role is null or role = '')`,
+      [u.username, u.role],
     );
-    console.log(`seed-hosted: usuario creado: ${u.username}`);
+    if (u.username === "admin") {
+      await client.query(
+        `update users set role = 'admin'
+         where username = 'admin' and role <> 'admin'`,
+      );
+    }
+    console.log(`seed-hosted: usuario ya existe: ${u.username}`);
   }
 } finally {
   await client.end();

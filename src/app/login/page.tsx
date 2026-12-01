@@ -32,8 +32,10 @@ export default async function LoginPage({
           initialError={params.error}
         />
         <p className="mt-6 text-center text-xs text-muted-foreground">
-          Acceso interno restringido a dos usuarios de la tienda (LAN de
-          confianza). No es una tienda en línea.
+          Acceso interno restringido a usuarios de la tienda. No es una tienda
+          en línea. Si no puede entrar con <code>tienda</code>, pida a
+          administración que restablezca la contraseña en{" "}
+          <strong>Cuenta</strong>.
         </p>
       </div>
     </div>
